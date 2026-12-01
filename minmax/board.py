@@ -76,3 +76,4 @@ def check_winner(board, piece):
 
 def is_board_full(board):
     return len(get_valid_moves(board)) == 0
+
