@@ -1,4 +1,4 @@
-from board import *
+from utils.board import *
 from evaulation import evaluate_board
 
 # Create a copy of the board to simulate moves without changing the original board

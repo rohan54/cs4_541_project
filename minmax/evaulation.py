@@ -1,4 +1,4 @@
-from board import *
+from utils.board import *
 
 # Evaluate how favorable the current board is for the AI
 def evaluate_board(board, ai_piece):

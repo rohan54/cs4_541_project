@@ -3,6 +3,8 @@ COLS = 7
 EMPTY = 0
 RED = 1
 YELLOW = 2
+RED_R = "\033[31mR\033[0m"
+YELLOW_Y = "\033[33mY\033[0m"
 
 def create_board():
     board = []
@@ -23,9 +25,9 @@ def print_board(board):
             if cell == EMPTY:
                 print(" . ", end="")
             elif cell == RED:
-                print(" R ", end="")
+                print(f" {RED_R} ", end="")
             else:
-                print(" Y ", end="")
+                print(f" {YELLOW_Y} ", end="")
         print("|")
 
     print("------------------------")
@@ -77,3 +79,6 @@ def check_winner(board, piece):
 def is_board_full(board):
     return len(get_valid_moves(board)) == 0
 
+def board_to_string(board):
+    state = ''.join(str(cell) for row in board for cell in row)
+    return state
