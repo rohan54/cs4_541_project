@@ -1,4 +1,4 @@
-from board import *
+from utils.board import *
 
 board = create_board()
 
