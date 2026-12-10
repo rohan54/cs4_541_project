@@ -4,9 +4,13 @@ board = create_board()
 
 print_board(board)
 
-drop_piece(board, 3, YELLOW)
+# drop_piece(board, 3, YELLOW)
+# drop_piece(board, 3, RED)
+# drop_piece(board, 2, YELLOW)
 drop_piece(board, 3, RED)
-drop_piece(board, 2, YELLOW)
+drop_piece(board, 3, RED)
+drop_piece(board, 3, RED)
+drop_piece(board, 3, RED)
 
 print_board(board)
 state = board_to_string(board)

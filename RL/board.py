@@ -58,7 +58,7 @@ def check_winner(board, piece):
     # Vertical
         for row in range(ROWS - 3):
             for col in range(COLS):
-                if all(board[row - i][col + i] == piece for i in range(4)):
+                if all(board[row + i][col] == piece for i in range(4)):
                     return True
     # Diagonal: bottom-left to top-right
     for row in range(3, ROWS):
