@@ -1,4 +1,5 @@
-from minmax import *
+from utils.board import *
+from minmax.minmax_algo import *
 
 def main():
     board = create_board()
