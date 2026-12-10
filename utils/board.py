@@ -6,7 +6,7 @@ YELLOW = 2
 RED_R = "\033[31mR\033[0m"
 YELLOW_Y = "\033[33mY\033[0m"
 
-def create_board():
+def create_board() -> list[list[int]]:
     board = []
 
     for row in range(ROWS):
@@ -14,7 +14,7 @@ def create_board():
 
     return board
 
-def print_board(board):
+def print_board(board: list[list[int]]):
 
     print()
 
@@ -34,7 +34,7 @@ def print_board(board):
     print("  0  1  2  3  4  5  6")
     print()
 
-def get_valid_moves(board):
+def get_valid_moves(board: list[list[int]]) -> list[int]:
     valid_moves = []
 
     for col in range(COLS):
@@ -43,7 +43,7 @@ def get_valid_moves(board):
 
     return valid_moves
 
-def drop_piece(board, col, piece):
+def drop_piece(board: list[list[int]], col: int, piece: int) -> bool:
     for row in range(ROWS - 1, -1, -1):
 
         if board[row][col] == EMPTY:
@@ -51,7 +51,7 @@ def drop_piece(board, col, piece):
             return True
     return False
 
-def check_winner(board, piece):
+def check_winner(board: list[list[int]], piece: int) -> bool:
     # Horizontal
     for row in range(ROWS):
         for col in range(COLS - 3):
@@ -76,9 +76,16 @@ def check_winner(board, piece):
 
     return False
 
-def is_board_full(board):
+def is_board_full(board: list[list[int]]) -> bool:
     return len(get_valid_moves(board)) == 0
 
-def board_to_string(board):
+def grid2str(board: list[list[int]]) -> str:
     state = ''.join(str(cell) for row in board for cell in row)
     return state
+
+def str2grid(state: str) -> list[list[int]]:
+    board = []
+    for i in range(0, len(state), COLS):
+        row = [int(cell) for cell in state[i:i + COLS]]
+        board.append(row)
+    return board

@@ -6,5 +6,5 @@ python3 -m minmax.main
 ```
 
 ```bash
-python3 -m RL.main
+python3 -m RL.RL_runner
 ```
