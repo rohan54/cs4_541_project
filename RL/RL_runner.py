@@ -6,7 +6,7 @@ import os
 import pickle
 
 MAX_MOVES_FOR_CONNECT_4 = 42
-DEFAULT_Q_PATH = "connect4_q_table.pkl"
+DEFAULT_Q_PATH = "models/connect4_q_table.pkl"
 
 
 class Connect4Board:
@@ -39,29 +39,25 @@ class Connect4Board:
     def check_winner(self, piece)-> bool:
         return check_winner(str2grid(self.board), piece)
 
-    def step(self, picked_col: int, piece: int) -> tuple[str, float]:
-        """Execute action and return (next_state, reward)."""
-        reward = 0.0
+    def step(self, picked_col: int, piece: int) -> tuple[str, float, bool]:
+        """Execute action and return (next_state, reward, done)."""
 
         if picked_col < 0 or picked_col >= COLS:
             raise ValueError(f"Invalid action: {picked_col}. Must be between 0 and {COLS - 1}.")
 
-        # Drop the piece for the current player
+        # Drop the piece for the current player.
         success = self.drop_piece(picked_col, piece)
 
         if not success:
             raise ValueError(f"Column {picked_col} is full. Cannot drop piece.")
 
         if self.check_winner(piece):
-            # Reward for winning, same for both players since we are sharing the Q state between the two players, and
-            # we are updating flipped state row in Q for opponent's turn
-            reward = 10.0
-        elif self.is_full():
-            reward = 0.0  # No reward for draw
-        else:
-            reward = -1.0  # Small penalty for each move
+            return self.board, 10.0, True
 
-        return self.board, reward
+        if self.is_full():
+            return self.board, 0.0, True  # Draw
+
+        return self.board, 0.0, False  # Nonterminal move
 
 
 def get_invert_state(board: str) -> str:
@@ -85,7 +81,8 @@ def choose_action_connect_4(Q: dict, board: str, epsilon: float) -> int:
 
     # initialize Q-values for unseen state
     if board not in Q:
-        Q[board] = {col: 0.0 for col in range(COLS)}  # Initialize Q-values for unseen state
+        # print("UNSEEN STATE") uncomment for debugging, unseen state can tell why model doing a silly move!
+        Q[board] = {col: 0.0 for col in range(COLS)}
 
     # helps with exploration
     if random.random() < epsilon:
@@ -102,9 +99,9 @@ def train_q_learning_connect_4(
         steps_per_episode: int = MAX_MOVES_FOR_CONNECT_4,
         eta: float = 0.2,# step size: A large η takes bigger steps per update (faster, riskier); a small η takes smaller, steadier steps.
         gamma: float = 0.9,# discount factor: diff in importance between future and present rewards.  A γ near 0 makes the agent short-sighted (focused on immediate reward), while a γ closer to 1 makes it value long-term returns more heavily.
-        eps_start: float = 0.3,
-        decay_interval: int = 50,
-        eps_step_decay: float = 0.002,
+        eps_start: float = 1.0,
+        eps_min: float = 0.05,
+        epsilon_decay: float = 0.995,
 ) -> tuple[dict, list[list[float]]]:
     """Train Q-matrix using one-step off-policy Q-learning."""
     env = Connect4Board()
@@ -114,13 +111,14 @@ def train_q_learning_connect_4(
     # value is list of Q-values for each action:
     # [Q[s][picked_col=0], Q[s][picked_col=1], Q[s][picked_col=2], Q[s][picked_col=3], Q[s][picked_col=4], Q[s][picked_col=5], Q[s][picked_col=6]]
     episode_rewards = [[], []]
-    epsilon = eps_start
-    start_piece = RED  # Start with RED piece for training
+    start_piece = RED  # The shared Q-table supports either starting color.
     for episode in range(1, episodes + 1):
+        # Alternate the starting color to avoid always training from RED's position.
+        start_piece = RED if episode % 2 == 1 else YELLOW
         piece = start_piece
-        # Decrease epsilon every `decay_interval` episodes until reaching 0
-        if episode > 1 and (episode - 1) % decay_interval == 0:
-            epsilon = max(0.0, epsilon - eps_step_decay)
+
+        # Gradually reduce exploration, but keep a small amount throughout training.
+        epsilon = max(eps_min, eps_start * (epsilon_decay ** (episode - 1)))
 
         s_board = env.reset()
         total_reward = [0.0,0.0]
@@ -130,16 +128,21 @@ def train_q_learning_connect_4(
             current_state = s_board if piece == start_piece else get_invert_state(s_board)
             # suggest best action assuming its always starting piece, hence use invert for opposition
             picked_col = choose_action_connect_4(Q, current_state, epsilon)
-            # execute the action and get the next state and reward
-            s_board_next, reward = env.step(picked_col, piece)
+            # Execute the action and get the next state, reward, and terminal flag.
+            s_board_next, reward, done = env.step(picked_col, piece)
 
-            # next state of interest is inverted for start player, as chance is now with opposition
-            next_state_of_interest = get_invert_state(s_board_next) if piece == start_piece else s_board_next
-            # reward is positive for both player , opposition,  with assumption opposition will use it to update Q values for inverted state row
-            r_total_step = reward
+            # The next decision belongs to the opponent, so represent the board
+            # from that opponent's perspective.
+            next_state_of_interest = (
+                get_invert_state(s_board_next)
+                if piece == start_piece
+                else s_board_next
+            )
 
-            if next_state_of_interest not in Q:
-                Q[next_state_of_interest] = {col: 0.0 for col in range(COLS)}  # Initialize Q-values for unseen state
+            if not done and next_state_of_interest not in Q:
+                Q[next_state_of_interest] = {
+                    col: 0.0 for col in range(COLS)
+                }
 
             # Q(s, a) <- Q(s, a) + eta * (reward - gamma * max_a' Q(s', a') - Q(s, a))
             # negative sign with gamma because we are sharing Q state between the two players, next turn is of opponent,
@@ -147,21 +150,34 @@ def train_q_learning_connect_4(
             # Instead of negative, can we use min_a? No, min won't help, as opponent is assumed to be smart and
             # will always choose the best move for them,
             # so we need to incur the upcoming loss while maximizing our own reward
-            if reward == 10 or reward == 0:
-                # game over, no need to look for next state, as it will be a terminal state
+            if done:
                 best_next_q = 0.0
             else:
-                best_next_q = max(Q[next_state_of_interest].values(), default=0.0)
-            Q[current_state][picked_col] += eta * (r_total_step - gamma * best_next_q - Q[current_state][picked_col])
+                valid_next_moves = get_valid_moves(
+                    str2grid(next_state_of_interest)
+                )
+                best_next_q = max(
+                    Q[next_state_of_interest][col]
+                    for col in valid_next_moves
+                )
 
-            total_reward[0 if piece is start_piece else 1] += r_total_step
-            # update actual change in board, no need to jump to inverted board
+            Q[current_state][picked_col] += eta * (
+                reward
+                - gamma * best_next_q
+                - Q[current_state][picked_col]
+            )
+
+            total_reward[0 if piece == start_piece else 1] += reward
+
+            # Keep the actual board in its original RED/YELLOW representation.
             s_board = s_board_next
-            if reward == 10 or reward == 0: # game over when won or board full
+            if done:
                 break
             piece = YELLOW if piece == RED else RED
 
-        episode_rewards[0 if piece is start_piece else 1].append(total_reward[0 if piece is start_piece else 1])
+        # Record both players' rewards for every episode.
+        episode_rewards[0].append(total_reward[0])
+        episode_rewards[1].append(total_reward[1])
 
     return Q, episode_rewards
 
@@ -183,13 +199,15 @@ def test_q_learning_connect_4(
         for _ in range(steps_per_episode):
             current_state = s_board if piece == start_piece else get_invert_state(s_board)
             picked_col = choose_action_connect_4(Q, current_state, epsilon)
-            s_board_next, reward = env.step(picked_col, piece)
-            total_reward[0 if piece is start_piece else 1] += reward
+            s_board_next, reward, done = env.step(picked_col, piece)
+            total_reward[0 if piece == start_piece else 1] += reward
             s_board = s_board_next
-            if reward == 10 or reward == 0: # game over when won or board full
+            if done:
                 break
             piece = YELLOW if piece == RED else RED
-        test_rewards[0 if piece is start_piece else 1].append(total_reward[0 if piece is start_piece else 1])
+
+        test_rewards[0].append(total_reward[0])
+        test_rewards[1].append(total_reward[1])
 
     test_avg = [float(np.mean(test_rewards[0])), float(np.mean(test_rewards[1]))]
     test_std = [float(np.std(test_rewards[0])), float(np.std(test_rewards[1]))]
@@ -232,14 +250,13 @@ def load_q_table(filepath: str = DEFAULT_Q_PATH) -> dict:
 
 def get_q_table_interactive(
     default_path: str = DEFAULT_Q_PATH,
-    episodes: int = 30000,
+    episodes: int = 100000,
     steps_per_episode: int = MAX_MOVES_FOR_CONNECT_4,
-    eta: float = 0.2,
-    gamma: float = 0.9,
-    eps_start: float = 0.3,
+    eta: float = 0.1,
+    gamma: float = 0.99,
+    eps_start: float = 1.0,
     eps_min: float = 0.05,
-    decay_interval: int = 100,
-    eps_step_decay: float = 0.001,
+    epsilon_decay: float = 0.995,
 ) -> tuple[dict, list[list[float]] | None]:
   """Ask user whether to load an existing Q-table or train anew."""
   while True:
@@ -273,8 +290,8 @@ def get_q_table_interactive(
           eta=eta,
           gamma=gamma,
           eps_start=eps_start,
-          decay_interval=decay_interval,
-          eps_step_decay=eps_step_decay,
+          eps_min=eps_min,
+          epsilon_decay=epsilon_decay,
       )
       # Clamp epsilon floor if using the eps_min pattern
       raw_save = input(
@@ -332,7 +349,7 @@ def play_against_model(
       picked_col = choose_action_connect_4(Q, model_state, epsilon)
       print(f"Model ({model_label}) drops in column {picked_col}.")
 
-    board_str, reward = env.step(picked_col, piece)
+    board_str, reward, done = env.step(picked_col, piece)
     env.print_board()
 
     if reward == 10.0:
@@ -340,7 +357,7 @@ def play_against_model(
       print(f"{winner_text} ({'R' if piece == RED else 'Y'} got 4-in-a-row)")
       return
 
-    if reward == 0.0 or env.is_full():
+    if done:
       print("Board is full — Draw!")
       return
 
@@ -354,13 +371,13 @@ if __name__ == "__main__":
 
     Q_table, train_rewards = get_q_table_interactive(
         default_path=DEFAULT_Q_PATH,
-        episodes=30000,
+        episodes=100000,
         steps_per_episode=MAX_MOVES_FOR_CONNECT_4,
-        eta=0.2,
-        gamma=0.9,
-        eps_start=0.03,
-        decay_interval=100,
-        eps_step_decay=0.001,
+        eta=0.1,
+        gamma=0.99,
+        eps_start=1.0,
+        eps_min=0.05,
+        epsilon_decay=0.995,
     )
     # # np.set_printoptions(threshold=10000)
     # # print(Q_table)
