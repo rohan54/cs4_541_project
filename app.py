@@ -68,7 +68,7 @@ if st.button("Load model", disabled=uploaded_file is None):
 
 if "q_table" in st.session_state:
     st.subheader("Play against the model")
-    human_color = st.selectbox("Your color", ("Red (first)", "Yellow (second)"))
+    human_color = "Red (first)"
     if st.button("New game"):
         reset_game(RED if human_color == "Red (first)" else YELLOW)
 
