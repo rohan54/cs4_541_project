@@ -365,7 +365,8 @@ def play_against_model(
 
   print("Reached max moves — Draw!")
 
-if __name__ == "__main__":
+
+def main():
     random.seed(42)
     np.random.seed(42)
 
@@ -398,3 +399,7 @@ if __name__ == "__main__":
 
     # Example: play as RED (first move). Pass human_piece=YELLOW to play second.
     play_against_model(Q_table, human_piece=RED, start_piece=RED, epsilon=0.0)
+
+
+if __name__ == "__main__":
+    main()
