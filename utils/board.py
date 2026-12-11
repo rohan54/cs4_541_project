@@ -58,10 +58,10 @@ def check_winner(board: list[list[int]], piece: int) -> bool:
             if all(board[row][col + i] == piece for i in range(4)):
                 return True
     # Vertical
-        for row in range(ROWS - 3):
-            for col in range(COLS):
-                if all(board[row + i][col] == piece for i in range(4)):
-                    return True
+    for row in range(ROWS - 3):
+        for col in range(COLS):
+            if all(board[row + i][col] == piece for i in range(4)):
+                return True
     # Diagonal: bottom-left to top-right
     for row in range(3, ROWS):
         for col in range(COLS - 3):

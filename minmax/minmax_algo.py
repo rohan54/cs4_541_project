@@ -101,3 +101,49 @@ def get_best_move(board, depth, ai_piece):
         alpha = max(alpha, best_score)
 
     return best_move
+
+# Play an interactive game in the terminal against the minimax AI
+def play_against_minimax(depth=4, human_piece=RED, start_piece=RED):
+    board = create_board()
+    ai_piece = YELLOW if human_piece == RED else RED
+    piece = start_piece
+
+    human_label = "RED (R)" if human_piece == RED else "YELLOW (Y)"
+    ai_label = "RED (R)" if ai_piece == RED else "YELLOW (Y)"
+    print(f"\nStarting Connect 4! You are {human_label}; Minimax (depth {depth}) is {ai_label}.")
+    print_board(board)
+
+    while True:
+        valid_moves = get_valid_moves(board)
+
+        if piece == human_piece:
+            while True:
+                raw = input(f"Your turn ({human_label}) — choose column {valid_moves}: ").strip()
+                if raw.lower() in {"q", "quit", "exit"}:
+                    print("Game exited.")
+                    return
+                try:
+                    col = int(raw)
+                except ValueError:
+                    print(f"Please enter an integer column from {valid_moves}.")
+                    continue
+                if col not in valid_moves:
+                    print(f"Column {col} is invalid or full. Choose from {valid_moves}.")
+                    continue
+                break
+        else:
+            col = get_best_move(board, depth, ai_piece)
+            print(f"Minimax ({ai_label}) drops in column {col}.")
+
+        drop_piece(board, col, piece)
+        print_board(board)
+
+        if check_winner(board, piece):
+            print("You win!" if piece == human_piece else "Minimax wins!")
+            return
+
+        if is_board_full(board):
+            print("Board is full — Draw!")
+            return
+
+        piece = YELLOW if piece == RED else RED
