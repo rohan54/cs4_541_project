@@ -158,52 +158,8 @@ def select_action(Q: dict, board: str, piece: int, epsilon: float, lookahead: bo
     best = max(values.values())
     return random.choice([c for c, v in values.items() if v == best])
 
-# Plot grapgh
-def plot_training_progress(history: list, filename: str = "training_progress.png") -> None:
-    """history = [(episode, win_rate, loss_rate, draw_rate), ...]"""
-    import matplotlib.pyplot as plt
 
-    eps = [h[0] for h in history]
-    plt.figure(figsize=(8, 4.5))
-    plt.plot(eps, [h[1] for h in history], marker="o", label="Win", color="green")
-    plt.plot(eps, [h[2] for h in history], marker="o", label="Loss", color="red")
-    plt.plot(eps, [h[3] for h in history], marker="o", label="Draw", color="gray")
-    plt.title("Connect 4 Q-Learning: Performance vs Random Player")
-    plt.xlabel("Training episode")
-    plt.ylabel("Rate")
-    plt.ylim(0, 1.05)
-    plt.grid(True, linestyle="--", alpha=0.5)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(filename, dpi=150)
-    plt.show()
-
-# Training/evaluation
-def evaluate_vs_random(Q: dict, games: int = 200, lookahead: bool = False) -> dict:
-    """Play the greedy model against a random player, alternating who moves first."""
-    env = Connect4Board()
-    results = {"win": 0, "loss": 0, "draw": 0}
-
-    for g in range(games):
-        model_piece = RED if g % 2 == 0 else YELLOW
-        piece = RED
-        board = env.reset()
-        while True:
-            if piece == model_piece:
-                col = select_action(Q, board, piece, 0.0, lookahead=lookahead)
-            else:
-                col = random.choice(valid_cols(board))
-            board, reward, done = env.step(col, piece)
-            if done:
-                if reward == WIN_REWARD:
-                    results["win" if piece == model_piece else "loss"] += 1
-                else:
-                    results["draw"] += 1
-                break
-            piece = other(piece)
-
-    return results
-
+# Training
 def train_q_learning_connect_4(
         episodes: int = 200000,
         eta: float = 0.2,
@@ -213,9 +169,6 @@ def train_q_learning_connect_4(
         decay_fraction: float = 0.8,
         lookahead: bool = False,
         log_every: int = 10000,
-        history: list | None = None,   # For plot
-        eval_every: int = 0,           # For plot
-        eval_games: int = 200,         # For plot
 ) -> dict:
     """
     Self-play Q-learning (negamax form). One shared Q-table, always from the
@@ -265,12 +218,7 @@ def train_q_learning_connect_4(
 
         if log_every and (ep + 1) % log_every == 0:
             print(f"  episode {ep + 1}/{episodes}  epsilon={epsilon:.3f}  states={len(Q)}")
-        
-        if eval_every and (ep + 1) % eval_every == 0:
-            r = evaluate_vs_random(Q, games=eval_games, lookahead=False)
-            if history is not None:
-                history.append((ep + 1, r["win"] / eval_games, r["loss"] / eval_games, r["draw"] / eval_games))
-            print(f"  eval @ {ep + 1}: {r}")
+
     return Q
 
 
@@ -423,6 +371,7 @@ if __name__ == "__main__":
     )
 
     print("\nEvaluating vs a random player (1000 games)...")
+    print(evaluate_vs_random(Q_table, games=1000))
 
     # Play as RED (first move). Pass human_piece=YELLOW, start_piece=RED to play second.
     play_against_model(Q_table, human_piece=RED, start_piece=RED, epsilon=0.0)
