@@ -111,7 +111,7 @@ if "q_table" in st.session_state:
         valid_moves = env.get_valid_moves()
         columns = st.columns(COLS)
         for col, column in enumerate(columns):
-            if column.button(str(col), disabled=col not in valid_moves):
+            if column.button(str(col+1), disabled=col not in valid_moves):
                 make_move(col, st.session_state.human_piece)
                 st.rerun()
 else:
