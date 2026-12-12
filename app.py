@@ -17,14 +17,23 @@ def load_model(uploaded_file):
     if not isinstance(data, dict):
         raise ValueError("The model must be a Q-table dictionary.")
 
+    action_type = None
     for board, actions in data.items():
         if not isinstance(board, str) or len(board) != 42 or any(cell not in "012" for cell in board):
             raise ValueError("The model contains an invalid board state.")
-        if not isinstance(actions, dict) or set(actions) != set(range(COLS)):
+        if action_type is None:
+            action_type = type(actions)
+        elif type(actions) is not action_type:
+            raise ValueError("The model cannot mix legacy and current Q-table formats.")
+        if isinstance(actions, dict):
+            if set(actions) != set(range(COLS)) or any(type(col) is not int for col in actions):
+                raise ValueError("Each board state must contain values for all seven columns.")
+            values = actions.values()
+        elif isinstance(actions, list) and len(actions) == COLS:
+            values = actions
+        else:
             raise ValueError("Each board state must contain values for all seven columns.")
-        for col, value in actions.items():
-            if type(col) is not int:
-                raise ValueError("Column numbers must be integers.")
+        for value in values:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError("Q-values must be finite numbers.")
     return data
@@ -74,8 +83,9 @@ if "q_table" in st.session_state:
 
     if st.session_state.game_result is None and st.session_state.current_piece != st.session_state.human_piece:
         board = st.session_state.game_board
-        model_state = board if st.session_state.current_piece == RED else RL_runner.get_invert_state(board)
-        col = RL_runner.choose_action_connect_4(st.session_state.q_table, model_state, epsilon=0.0)
+        col = RL_runner.select_action(
+            st.session_state.q_table, board, st.session_state.current_piece, epsilon=0.0, lookahead=True
+        )
         make_move(col, st.session_state.current_piece)
 
     symbols = {0: (".", "gray"), RED: ("R", "red"), YELLOW: ("Y", "#b58900")}

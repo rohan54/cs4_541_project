@@ -143,7 +143,13 @@ def select_action(Q: dict, board: str, piece: int, epsilon: float, lookahead: bo
     if random.random() < epsilon:
         return random.choice(candidates)
 
-    key, mirrored = to_key(board, piece)
+    # Older Q-tables store per-column dictionaries and do not fold mirrors.
+    legacy = bool(Q) and isinstance(next(iter(Q.values())), dict)
+    if legacy:
+        key = board if piece == RED else get_invert_state(board)
+        mirrored = False
+    else:
+        key, mirrored = to_key(board, piece)
     q = Q.get(key)
     if q is None:
         return random.choice(candidates)
@@ -216,6 +222,30 @@ def train_q_learning_connect_4(
     return Q
 
 
+def evaluate_vs_random(Q: dict, games: int = 1000) -> dict[str, int]:
+    """Evaluate the model against a random opponent, alternating colors."""
+    results = {"wins": 0, "losses": 0, "draws": 0}
+    for game in range(games):
+        env = Connect4Board()
+        board = env.reset()
+        model_piece = RED if game % 2 == 0 else YELLOW
+        piece = RED
+        while True:
+            if piece == model_piece:
+                col = select_action(Q, board, piece, epsilon=0.0, lookahead=True)
+            else:
+                col = random.choice(env.get_valid_moves())
+            board, reward, done = env.step(col, piece)
+            if done:
+                result = "draws" if reward == DRAW_REWARD else (
+                    "wins" if piece == model_piece else "losses"
+                )
+                results[result] += 1
+                break
+            piece = other(piece)
+    return results
+
+
 
 # Save / load
 def save_q_table(Q: dict, filepath: str = DEFAULT_Q_PATH) -> str:
@@ -230,6 +260,12 @@ def save_q_table(Q: dict, filepath: str = DEFAULT_Q_PATH) -> str:
 
 def load_q_table(filepath: str = DEFAULT_Q_PATH) -> dict:
     with open(filepath, "rb") as f:
+        if f.read(42).startswith(b"version https://git-lfs.github.com/spec/"):
+            raise ValueError(
+                f"'{filepath}' is a Git LFS pointer, not a model. "
+                "Install Git LFS and run 'git lfs pull', or select a local Q-table."
+            )
+        f.seek(0)
         Q = pickle.load(f)
     if not isinstance(Q, dict):
         raise ValueError(f"Expected a dict in '{filepath}', got {type(Q).__name__}.")
