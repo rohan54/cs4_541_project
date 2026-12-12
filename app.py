@@ -94,7 +94,7 @@ if "q_table" in st.session_state:
         for cell in row:
             symbol, color = symbols[cell]
             cells.append(f'<span style="color: {color}">{symbol}</span>')
-    cells.extend(f"<span>{col}</span>" for col in range(COLS))
+    cells.extend(f"<span>{col+1}</span>" for col in range(COLS))
     st.markdown(
         '<div style="display: grid; grid-template-columns: repeat(7, 2rem); '
         'text-align: center; font-family: monospace; font-size: 1.25rem">'
