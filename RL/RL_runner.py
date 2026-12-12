@@ -284,23 +284,24 @@ def play_against_model(Q: dict, human_piece: int = RED, start_piece: int = RED, 
             return
 
         if piece == human_piece:
+            shown = [c + 1 for c in valid]
             while True:
-                raw = input(f"Your turn ({human_label}) — choose column {valid}: ").strip()
+                raw = input(f"Your turn ({human_label}) — choose column {shown}: ").strip()
                 if raw.lower() in {"q", "quit", "exit"}:
                     print("Game exited.")
                     return
                 try:
-                    col = int(raw)
+                    col = int(raw) - 1
                 except ValueError:
-                    print(f"Please enter an integer column from {valid}.")
+                    print(f"Please enter an integer column from {shown}.")
                     continue
                 if col not in valid:
-                    print(f"Column {col} is invalid or full. Choose from {valid}.")
+                    print(f"Column {col + 1} is invalid or full. Choose from {shown}.")
                     continue
                 break
         else:
             col = select_action(Q, board, piece, epsilon, lookahead=True)
-            print(f"Model ({model_label}) drops in column {col}.")
+            print(f"Model ({model_label}) drops in column {col + 1}.")
 
         board, reward, done = env.step(col, piece)
         env.print_board()

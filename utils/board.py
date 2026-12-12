@@ -31,7 +31,7 @@ def print_board(board: list[list[int]]):
         print("|")
 
     print("------------------------")
-    print("  0  1  2  3  4  5  6")
+    print("  1  2  3  4  5  6  7")
     print()
 
 def get_valid_moves(board: list[list[int]]) -> list[int]:

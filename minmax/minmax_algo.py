@@ -117,23 +117,24 @@ def play_against_minimax(depth=4, human_piece=RED, start_piece=RED):
         valid_moves = get_valid_moves(board)
 
         if piece == human_piece:
+            shown = [c + 1 for c in valid_moves]
             while True:
-                raw = input(f"Your turn ({human_label}) — choose column {valid_moves}: ").strip()
+                raw = input(f"Your turn ({human_label}) — choose column {shown}: ").strip()
                 if raw.lower() in {"q", "quit", "exit"}:
                     print("Game exited.")
                     return
                 try:
-                    col = int(raw)
+                    col = int(raw) - 1
                 except ValueError:
-                    print(f"Please enter an integer column from {valid_moves}.")
+                    print(f"Please enter an integer column from {shown}.")
                     continue
                 if col not in valid_moves:
-                    print(f"Column {col} is invalid or full. Choose from {valid_moves}.")
+                    print(f"Column {col + 1} is invalid or full. Choose from {shown}.")
                     continue
                 break
         else:
             col = get_best_move(board, depth, ai_piece)
-            print(f"Minimax ({ai_label}) drops in column {col}.")
+            print(f"Minimax ({ai_label}) drops in column {col + 1}.")
 
         drop_piece(board, col, piece)
         print_board(board)
