@@ -110,6 +110,98 @@ def compare_agents(Q_table, num_games=TOTAL_GAMES, depth=SEARCH_DEPTH):
         print(f"Average Minimax time per move: {total_minimax_time / total_minimax_moves:.6f} s")
 
 
+def rl_self_play(Q_table, num_games=TOTAL_GAMES, epsilon=RL_EPSILON, lookahead=RL_LOOKAHEAD):
+    """RL plays both sides, so you can see whether going first matters."""
+    env = Connect4Board()
+    red_wins = yellow_wins = draws = 0
+
+    for _ in range(num_games):
+        board_state = env.reset()
+        piece = RED
+
+        while True:
+            col = select_action(Q_table, board_state, piece, epsilon, lookahead=lookahead)
+            board_state, reward, done = env.step(col, piece)
+            if done:
+                if reward == WIN_REWARD:
+                    if piece == RED:
+                        red_wins += 1
+                    else:
+                        yellow_wins += 1
+                else:
+                    draws += 1
+                break
+            piece = other(piece)
+
+    print("\n===== RL Self-Play =====")
+    print(f"Games: {num_games}")
+    print(f"Red wins: {red_wins}")
+    print(f"Yellow wins: {yellow_wins}")
+    print(f"Draws: {draws}")
+
+
+def _play_vs_random(choose_fn, num_games, label):
+    """Shared loop: an agent (choose_fn(board_state, piece) -> col) vs a random player.
+    The agent plays RED in even games and YELLOW in odd games. RED moves first."""
+    env = Connect4Board()
+    results = {"win": 0, "loss": 0, "draw": 0}
+    as_red = [0, 0, 0]     # W/L/D when the agent plays RED
+    as_yellow = [0, 0, 0]  # W/L/D when the agent plays YELLOW
+    agent_time = 0.0
+    agent_moves = 0
+
+    for game in range(num_games):
+        agent_piece = RED if game % 2 == 0 else YELLOW
+        bucket = as_red if agent_piece == RED else as_yellow
+        board_state = env.reset()
+        piece = RED
+
+        while True:
+            if piece == agent_piece:
+                start = time.perf_counter()
+                col = choose_fn(board_state, piece)
+                agent_time += time.perf_counter() - start
+                agent_moves += 1
+            else:
+                col = random.choice(get_valid_moves(str2grid(board_state)))
+
+            board_state, reward, done = env.step(col, piece)
+            if done:
+                if reward == WIN_REWARD:
+                    idx = 0 if piece == agent_piece else 1
+                else:
+                    idx = 2
+                results[("win", "loss", "draw")[idx]] += 1
+                bucket[idx] += 1
+                break
+            piece = other(piece)
+
+    print(f"\n===== {label} vs Random =====")
+    print(f"Games played: {num_games}")
+    print(f"Wins: {results['win']}")
+    print(f"Losses: {results['loss']}")
+    print(f"Draws: {results['draw']}")
+    print(f"\nAs RED    (W/L/D): {as_red[0]}/{as_red[1]}/{as_red[2]}")
+    print(f"As YELLOW (W/L/D): {as_yellow[0]}/{as_yellow[1]}/{as_yellow[2]}")
+    if agent_moves:
+        print(f"Average time per move: {agent_time / agent_moves:.6f} s")
+    return results
+
+
+def rl_vs_random(Q_table, num_games=TOTAL_GAMES, epsilon=0.0, lookahead=RL_LOOKAHEAD):
+    def choose(board_state, piece):
+        return select_action(Q_table, board_state, piece, epsilon, lookahead=lookahead)
+
+    return _play_vs_random(choose, num_games, "RL")
+
+
+def minimax_vs_random(num_games=TOTAL_GAMES, depth=SEARCH_DEPTH):
+    def choose(board_state, piece):
+        return get_best_move(str2grid(board_state), depth, piece)
+
+    return _play_vs_random(choose, num_games, f"Minimax (depth {depth})")
+
+
 if __name__ == "__main__":
     random.seed(42)
 
@@ -117,3 +209,4 @@ if __name__ == "__main__":
     print("Number of states:", len(Q_table))
 
     compare_agents(Q_table, num_games=TOTAL_GAMES, depth=SEARCH_DEPTH)
+    rl_self_play(Q_table, num_games=TOTAL_GAMES)
